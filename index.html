@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nomad SR</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f1ea;--card:#fff;--tx:#1f2a1f;--mut:#6b756b;--pri:#2f6b3a;--acc:#e08a1e;--map:#dfe9d6;--line:#d9d5c9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a14;--card:#1e271e;--tx:#e8efe6;--mut:#9aa89a;--pri:#5bb36b;--acc:#f0a444;--map:#223022;--line:#2e3a2e}}
+:root[data-theme="dark"]{--bg:#141a14;--card:#1e271e;--tx:#e8efe6;--mut:#9aa89a;--pri:#5bb36b;--acc:#f0a444;--map:#223022;--line:#2e3a2e}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:70px}
+header{padding:16px 16px 8px;display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:22px}
+.badge{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--line);color:var(--mut)}
+.badge.on{background:var(--acc);color:#fff}
+main{padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+svg{width:100%;height:auto;display:block;background:var(--map);border-radius:14px}
+.pin{cursor:pointer}
+.pin circle{fill:var(--pri);stroke:#fff;stroke-width:2}
+.pin.sel circle{fill:var(--acc)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:10px 0}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--tx);padding:6px 12px;border-radius:99px;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mut{color:var(--mut);font-size:14px}
+.disc{background:var(--acc);color:#fff;font-weight:700;border-radius:8px;padding:3px 8px;font-size:14px}
+.lock{background:var(--line);color:var(--mut);font-weight:600;border-radius:8px;padding:3px 8px;font-size:13px}
+button.btn{background:var(--pri);color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:16px;width:100%;margin-top:8px}
+button.btn.alt{background:transparent;color:var(--tx);border:1px solid var(--line)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:12px 4px;font-size:13px}
+nav button.on{color:var(--pri);font-weight:700}
+.mc{background:linear-gradient(135deg,var(--pri),#1d4a28);color:#fff;border-radius:16px;padding:18px}
+.plan{border:2px solid var(--line)}
+.plan.cur{border-color:var(--pri)}
+ul{padding-left:18px;margin:8px 0}
+.hide{display:none}
+.inp{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px;margin-top:8px}
+.err{color:#c0392b;font-size:14px;min-height:20px;margin-top:6px}
+.mw{position:relative}#lmap{height:380px;border-radius:14px;z-index:0}nav{z-index:1000}
+.cg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cd{border:0;background:transparent;color:var(--tx);border-radius:10px;padding:8px 0;font-size:15px;position:relative}
+.cd.ev::after{content:"";position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--acc)}
+.cd.sel{background:var(--pri);color:#fff}.cd.td{outline:1px solid var(--pri)}.cd:disabled{opacity:.3}
+#msgs{height:50vh;overflow-y:auto;word-break:break-word}
+a.gnav{display:block;text-align:center;text-decoration:none;color:var(--pri);border:1px solid var(--pri);border-radius:12px;padding:10px 16px;margin-top:8px;font-size:16px}
+.zc{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zc button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:20px}
+</style>
+</head>
+<body>
+<header><h1>⛺ Nomad SR</h1><span class="badge" id="badge">Free</span></header>
+<div class="chips" id="ctry" style="padding:0 16px"></div>
+<main>
+<section id="t-map">
+  <div class="mw"><div id="lmap"></div></div>
+  <div class="card" id="sel" style="margin-top:12px"></div>
+</section>
+<section id="t-list" class="hide">
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+</section>
+<section id="t-club" class="hide"></section>
+<section id="t-cal" class="hide"><div id="evform"></div><div id="cal"></div></section>
+<section id="t-chat" class="hide">
+  <div id="chat-gate" class="card"><b>💬 Chat za članove</b><p class="mut">Chat je dostupan samo članovima kluba.</p><button class="btn" onclick="go('club')">Postani član</button></div>
+  <div id="chat-box" class="hide"><div class="card" id="msgs"></div><div style="display:flex;gap:8px"><input class="inp" id="msg" style="margin-top:0" placeholder="Napiši poruku..." maxlength="300" autocomplete="off"><button class="btn" id="send" style="width:auto;margin-top:0">Pošalji</button></div><p class="mut" id="chat-st"></p></div>
+</section>
+</main>
+<nav>
+  <button data-t="map" class="on">🗺️<br>Mapa</button>
+  <button data-t="list">📋<br>Kampovi</button>
+  <button data-t="club">🎟️<br>Klub</button>
+  <button data-t="chat">💬<br>Chat</button>
+  <button data-t="cal">📅<br>Događaji</button>
+</nav>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<script src="leaflet/leaflet.js"></script>
+<script src="qrcode.js"></script>
+<script>
+var CAMPS=[
+{id:1,n:"Kamp Tara Vidikovac",r:"Zapad",x:78,y:178,p:12,d:15,a:["Struja","WC/tuš","Vatra"],t:"šuma"},
+{id:2,n:"Zlatibor Eko Kamp",r:"Zapad",x:92,y:215,p:14,d:20,a:["Struja","Wi‑Fi","Kuhinja"],t:"planina"},
+{id:3,n:"Uvac Kanjon Kamp",r:"Jugozapad",x:98,y:255,p:10,d:10,a:["WC/tuš","Čamac"],t:"jezero"},
+{id:4,n:"Đerdap Dunav Kamp",r:"Istok",x:225,y:130,p:15,d:15,a:["Struja","Plaža","Wi‑Fi"],t:"jezero"},
+{id:5,n:"Palić Jezero Kamp",r:"Sever",x:160,y:25,p:13,d:10,a:["Struja","Plaža","WC/tuš"],t:"jezero"},
+{id:6,n:"Fruška Gora Kamp",r:"Sever",x:132,y:75,p:11,d:20,a:["Vatra","WC/tuš"],t:"šuma"},
+{id:7,n:"Kopaonik Pod Zvezdama",r:"Jug",x:150,y:240,p:16,d:25,a:["Struja","Wi‑Fi","Kuhinja"],t:"planina"},
+{id:8,n:"Stara Planina Livada",r:"Jugoistok",x:230,y:240,p:9,d:15,a:["Vatra","WC/tuš"],t:"planina"},
+{id:9,n:"Plitvice Šumski Kamp",r:"Lika",p:14,d:15,a:["Struja","WC/tuš","Vatra"],t:"šuma",k:"HR"},
+{id:10,n:"Istra Maslinik Kamp",r:"Istra",p:18,d:20,a:["Struja","Wi-Fi","Kuhinja"],t:"more",k:"HR"},
+{id:11,n:"Krka Skradin Kamp",r:"Dalmacija",p:20,d:15,a:["Struja","Plaža","WC/tuš"],t:"jezero",k:"HR"},
+{id:12,n:"Dalmatinska Zagora Kamp",r:"Dalmacija",p:22,d:20,a:["Struja","Plaža","Wi-Fi"],t:"more",k:"HR"},
+{id:13,n:"Medvednica Kamp",r:"Zagreb",p:12,d:10,a:["Vatra","WC/tuš"],t:"šuma",k:"HR"},
+{id:14,n:"Kopački Rit Kamp",r:"Slavonija",p:10,d:15,a:["WC/tuš","Čamac"],t:"jezero",k:"HR"},
+{id:15,n:"Paklenica Velebit Kamp",r:"Velebit",p:15,d:15,a:["Struja","Vatra","WC/tuš"],t:"planina",k:"HR"},
+{id:16,n:"Durmitor Crno Jezero Kamp",r:"Sever",p:16,d:20,a:["Struja","WC/tuš","Vatra"],t:"planina",k:"ME"},
+{id:17,n:"Skadarsko Jezero Kamp",r:"Jug",p:13,d:15,a:["Struja","Plaža","Čamac"],t:"jezero",k:"ME"},
+{id:18,n:"Biogradska Gora Kamp",r:"Sever",p:11,d:10,a:["Vatra","WC/tuš"],t:"šuma",k:"ME"},
+{id:19,n:"Boka Kotorska Kamp",r:"Primorje",p:24,d:25,a:["Struja","Wi-Fi","Plaža"],t:"more",k:"ME"},
+{id:20,n:"Prokletije Plav Kamp",r:"Istok",p:10,d:15,a:["Vatra","WC/tuš"],t:"planina",k:"ME"}
+];
+var member=false,filter="Sve",sel=CAMPS[0].id,tab="map";
+var user=null;try{member=localStorage.getItem("kk_member")==="1";user=JSON.parse(localStorage.getItem("kk_user")||"null")}catch(e){}
+function $(i){return document.getElementById(i)}
+function price(c){return member?Math.round(c.p*(100-c.d)/100*10)/10:c.p}
+function save(){try{localStorage.setItem("kk_member",member?"1":"0");if(user)localStorage.setItem("kk_user",JSON.stringify(user))}catch(e){}}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+var chatInit=false,chatDb=null,chatMsgs=[],chatState="loading";
+function initChat(){
+ if(chatInit)return;chatInit=true;
+ if(!(window.claude&&window.claude.use)){chatState="off";return drawChat()}
+ window.claude.use("db").then(function(db){
+  if(!db){chatState="off";return drawChat()}
+  chatDb=db;
+  var tm=setTimeout(function(){if(chatState==="loading"){chatState="slow";drawChat()}},10000);
+  db.collection("chat").orderBy("ts","desc").limit(60).onSnapshot(function(sn){
+   clearTimeout(tm);if(chatState!=="readonly")chatState="ok";
+   chatMsgs=sn.docs.map(function(d){return d.data()}).reverse();drawChat();
+  },function(){clearTimeout(tm);chatState="off";drawChat()});
+ }).catch(function(){chatState="off";drawChat()});
+}
+function drawChat(){
+ var m=$("msgs");if(!m)return;
+ var st={loading:"Učitavanje poruka…",slow:"Veza je spora, poruke možda kasne.",off:"Chat nije dostupan u ovoj verziji aplikacije (potreban je server).",readonly:"Možeš samo da čitaš poruke.",ok:""}[chatState]||"";
+ $("chat-st").textContent=st;
+ $("msg").disabled=$("send").disabled=(chatState==="off"||chatState==="readonly");
+ var me=user&&user.id;
+ if(!chatMsgs.length){m.innerHTML='<div class="mut">'+(chatState==="ok"?"Još nema poruka. Napiši prvu!":"")+'</div>';return}
+ m.innerHTML=chatMsgs.map(function(x){var mine=x.uid===me,d=new Date(x.ts||0),hh=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+  return '<div style="margin-bottom:10px;text-align:'+(mine?"right":"left")+'"><div class="mut" style="font-size:12px">'+esc(x.name||"Član")+' • '+hh+'</div><div style="display:inline-block;max-width:85%;text-align:left;white-space:pre-wrap;padding:8px 12px;border-radius:12px;background:'+(mine?"var(--pri)":"var(--bg)")+';color:'+(mine?"#fff":"var(--tx)")+'">'+esc(x.text||"")+'</div></div>'}).join("");
+ m.scrollTop=m.scrollHeight;
+}
+function sendMsg(){
+ var i=$("msg"),t=i.value.trim();if(!t||!chatDb||!member||!user)return;
+ i.value="";
+ chatDb.collection("chat").add({uid:memberId(),name:user.ime+" "+user.prezime.charAt(0)+".",text:t.slice(0,300),ts:Date.now()}).catch(function(e){chatState=(e&&e.code==="invalid_argument")?"readonly":"off";drawChat()});
+}
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="msg")sendMsg()});
+var EV=[
+{id:1,d:"2026-12-19",t:"10:00",n:"Zimski vikend na Kopaoniku",c:7,p:25},
+{id:2,d:"2027-01-30",t:"09:00",n:"Noć pod zvezdama, Stara planina",c:8,p:20},
+{id:3,d:"2027-03-20",t:"10:00",n:"Prolećno otvaranje sezone, Fruška gora",c:6,p:15},
+{id:4,d:"2027-04-24",t:"09:00",n:"Planinarenje i kamp, Tara",c:1,p:18},
+{id:5,d:"2027-05-22",t:"10:00",n:"Rafting i kamp, Uvac",c:3,p:30},
+{id:6,d:"2027-06-19",t:"15:00",n:"Letnji kamp-festival, Palić",c:5,p:22},
+{id:7,d:"2027-07-10",t:"09:00",n:"Dunavski vikend, Đerdap",c:4,p:28},
+{id:8,d:"2027-08-14",t:"10:00",n:"Zvezdani vikend, Zlatibor",c:2,p:24},
+{id:9,d:"2027-05-08",t:"10:00",n:"Vikend u prirodi, Plitvice",c:9,p:22},
+{id:10,d:"2027-06-05",t:"09:00",n:"Istarski kamp i maslinovo ulje",c:10,p:20},
+{id:11,d:"2027-07-17",t:"10:00",n:"Krka i Skradin kamp",c:11,p:26},
+{id:12,d:"2027-06-26",t:"16:00",n:"Noć u šumi, Biogradska gora",c:18,p:15},
+{id:13,d:"2027-08-28",t:"09:00",n:"Planinarenje i kamp, Durmitor",c:16,p:25},
+{id:14,d:"2027-09-11",t:"10:00",n:"Kamp-vikend, Skadarsko jezero",c:17,p:18}
+];
+var MN=["Januar","Februar","Mart","April","Maj","Jun","Jul","Avgust","Septembar","Oktobar","Novembar","Decembar"],calY=new Date().getFullYear(),calM=new Date().getMonth(),calSel=null,rsvp=[];
+try{rsvp=JSON.parse(localStorage.getItem("kk_rsvp")||"[]")}catch(e){}
+function ymd(y,m,d){return y+"-"+("0"+(m+1)).slice(-2)+"-"+("0"+d).slice(-2)}
+function todayS(){var n=new Date();return ymd(n.getFullYear(),n.getMonth(),n.getDate())}
+function fdate(s){var p=s.split("-");return (+p[2])+". "+MN[+p[1]-1].toLowerCase()+" "+p[0]+"."}
+var userEv=[],evDb=null,evInit=false,evOpen=false;
+function allEv(){return EV.concat(userEv).filter(function(e){var c=CAMPS.filter(function(x){return x.id===e.c})[0];return c&&(c.k||"RS")===country}).sort(function(a,b){return (a.d+a.t)<(b.d+b.t)?-1:1})}
+function initEv(){
+ if(evInit)return;evInit=true;
+ try{userEv=JSON.parse(localStorage.getItem("kk_myev")||"[]")}catch(e){}
+ if(!(window.claude&&window.claude.use))return;
+ window.claude.use("db").then(function(db){if(!db)return;evDb=db;
+  db.collection("events").orderBy("d","asc").limit(200).onSnapshot(function(sn){
+   userEv=sn.docs.map(function(x){var o=x.data();o.id=x.id;return o});drawCal()},function(){})
+ }).catch(function(){});
+}
+function drawForm(){
+ var f=$("evform");if(!f)return;
+ if(!member){f.innerHTML='<div class="card"><b>➕ Kreiranje događaja</b><div class="mut">Samo članovi kluba mogu da kreiraju događaje.</div><button class="btn alt" onclick="go(\'club\')">Postani član</button></div>';return}
+ if(!evOpen){f.innerHTML='<button class="btn" data-newev="1" style="margin-bottom:12px">➕ Novi događaj</button>';return}
+ f.innerHTML='<div class="card"><b>Novi događaj</b><input class="inp" id="e-n" placeholder="Naziv događaja" maxlength="60"><input class="inp" id="e-d" type="date" min="'+todayS()+'"><input class="inp" id="e-t" type="time" value="10:00"><select class="inp" id="e-c">'+campsC().map(function(c){return '<option value="'+c.id+'">'+esc(c.n)+'</option>'}).join('')+'</select><input class="inp" id="e-p" type="number" min="0" max="999" inputmode="decimal" placeholder="Cena po osobi u € (0 = besplatno)"><div class="err" id="e-err"></div><button class="btn" id="e-save">Objavi događaj</button><button class="btn alt" data-newev="0">Otkaži</button></div>';
+}
+function saveEv(){
+ var n=$("e-n").value.trim(),d=$("e-d").value,t=$("e-t").value,c=+$("e-c").value,p=parseFloat($("e-p").value)||0,er="";
+ if(n.length<3)er="Unesi naziv događaja.";else if(!d||d<todayS())er="Izaberi datum u budućnosti.";else if(!t)er="Unesi vreme.";else if(p<0||p>999)er="Neispravna cena.";
+ if(er){$("e-err").textContent=er;return}
+ if(!user)return;
+ var ev={n:n,d:d,t:t,c:c,p:p,by:user.ime+" "+user.prezime.charAt(0)+".",uid:memberId(),ts:Date.now()};
+ function done(){evOpen=false;calY=+d.slice(0,4);calM=+d.slice(5,7)-1;calSel=d;drawForm();drawCal()}
+ if(evDb){evDb.collection("events").add(ev).then(done).catch(function(){$("e-err").textContent="Objava nije uspela (nemaš dozvolu ili nema veze)."})}
+ else{ev.id="l"+ev.ts;userEv.push(ev);try{localStorage.setItem("kk_myev",JSON.stringify(userEv))}catch(e){}done()}
+}
+function evCard(e){
+ var c=CAMPS.filter(function(x){return x.id===e.c})[0]||CAMPS[0],sid=String(e.id),on=rsvp.indexOf(sid)>-1,mine=user&&e.uid&&e.uid===user.id;
+ var pr=!e.p?'<b>Besplatno</b>':(member?'<span class="disc">−'+c.d+'%</span> <b>'+(Math.round(e.p*(100-c.d)/100*10)/10)+' €</b> <s class="mut">'+e.p+' €</s>':'<b>'+e.p+' €</b> <span class="lock">🔒 −'+c.d+'% za članove</span>');
+ var b=member?'<button class="btn'+(on?' alt':'')+'" data-rs="'+esc(sid)+'">'+(on?'✓ Prijavljen/a (otkaži)':'Prijavi se')+'</button>':'<button class="btn alt" onclick="go(\'club\')">🔒 Prijava samo za članove</button>';
+ return '<div class="card"><b>'+esc(e.n)+'</b><div class="mut">📅 '+fdate(e.d)+' u '+esc(e.t)+'</div><div class="mut">⛺ '+esc(c.n)+'</div>'+(e.by?'<div class="mut">Organizator: '+esc(e.by)+'</div>':'')+'<div style="margin-top:6px">'+pr+(e.p?' <span class="mut">po osobi</span>':'')+'</div>'+b+(mine?'<button class="btn alt" data-del="'+esc(sid)+'">Obriši moj događaj</button>':'')+'</div>';
+}
+function evCardOld(e){
+ var c=CAMPS.filter(function(x){return x.id===e.c})[0],on=rsvp.indexOf(e.id)>-1;
+ var pr=member?'<span class="disc">−'+c.d+'%</span> <b>'+(Math.round(e.p*(100-c.d)/100*10)/10)+' €</b> <s class="mut">'+e.p+' €</s>':'<b>'+e.p+' €</b> <span class="lock">🔒 −'+c.d+'% za članove</span>';
+ var b=member?'<button class="btn'+(on?' alt':'')+'" data-rs="'+e.id+'">'+(on?'✓ Prijavljen/a (otkaži)':'Prijavi se')+'</button>':'<button class="btn alt" onclick="go(\'club\')">🔒 Prijava samo za članove</button>';
+ return '<div class="card"><b>'+e.n+'</b><div class="mut">📅 '+fdate(e.d)+' u '+e.t+'</div><div class="mut">⛺ '+c.n+'</div><div style="margin-top:6px">'+pr+' <span class="mut">po osobi</span></div>'+b+'</div>';
+}
+function drawCal(){
+ var el=$("cal");if(!el)return;initEv();
+ var first=new Date(calY,calM,1),off=(first.getDay()+6)%7,dim=new Date(calY,calM+1,0).getDate(),t=todayS(),n=new Date(),h='',i,d;
+ var canPrev=calY>n.getFullYear()||calM>n.getMonth();
+ h+='<div class="card"><div class="row" style="margin-bottom:8px"><button class="chip" data-cm="-1"'+(canPrev?'':' disabled')+'>‹</button><b>'+MN[calM]+' '+calY+'</b><button class="chip" data-cm="1">›</button></div><div class="cg">';
+ ["Pon","Uto","Sre","Čet","Pet","Sub","Ned"].forEach(function(w){h+='<div class="mut" style="font-size:12px">'+w+'</div>'});
+ for(i=0;i<off;i++)h+='<div></div>';
+ for(d=1;d<=dim;d++){var s=ymd(calY,calM,d),has=allEv().some(function(e){return e.d===s});
+  h+='<button class="cd'+(has?' ev':'')+(s===calSel?' sel':'')+(s===t?' td':'')+'" data-day="'+s+'"'+(s<t?' disabled':'')+'>'+d+'</button>'}
+ h+='</div></div>';
+ var list=allEv().filter(function(e){return e.d>=t&&(calSel?e.d===calSel:true)});
+ h+='<div class="row" style="margin:4px 0 8px"><b>'+(calSel?'Događaji '+fdate(calSel):'Predstojeći događaji')+'</b>'+(calSel?'<button class="chip" data-day="'+calSel+'">Svi</button>':'')+'</div>';
+ h+=list.length?list.map(evCard).join(''):'<div class="mut">Nema događaja tog dana.</div>';
+ el.innerHTML=h;
+}
+function memberId(){
+ if(!user)return "NSR-DEMO";
+ if(!user.id){var a=new Uint8Array(5),s="",i;try{crypto.getRandomValues(a)}catch(e){for(i=0;i<5;i++)a[i]=Math.floor(Math.random()*256)}
+ for(i=0;i<5;i++)s+=("0"+a[i].toString(16)).slice(-2);user.id="NSR-"+s.toUpperCase();save()}
+ return user.id}
+function drawQR(){
+ var el=$("qr");if(!el)return;
+ try{var q=qrcode(0,"M");q.addData("NOMADSR:"+memberId());q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});var s=el.firstChild;s.style.width="180px";s.style.height="180px";s.style.background="#fff";s.style.borderRadius="0"}catch(e){el.textContent="QR nije dostupan"}
+}
+function register(){
+ var v=function(i){return $(i).value.trim()};
+ var u={ime:v("f-ime"),prezime:v("f-prezime"),email:v("f-email"),tel:v("f-tel")};
+ var d=u.tel.replace(/\D/g,""),er="";
+ if(u.ime.length<2)er="Unesite ime.";
+ else if(u.prezime.length<2)er="Unesite prezime.";
+ else if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u.email))er="Unesite ispravan mejl.";
+ else if(d.length<8||d.length>15)er="Unesite ispravan broj telefona.";
+ if(er){$("err").textContent=er;return}
+ user=u;member=true;save();render();
+}
+var LL={1:[43.90,19.46],2:[43.73,19.70],3:[43.40,19.96],4:[44.46,22.15],5:[46.10,19.77],6:[45.15,19.75],7:[43.29,20.80],8:[43.38,22.60],9:[44.88,15.60],10:[45.20,13.95],11:[43.80,15.97],12:[43.55,16.60],13:[45.90,15.97],14:[45.60,18.80],15:[44.32,15.47],16:[43.15,19.09],17:[42.25,19.10],18:[42.90,19.60],19:[42.40,18.85],20:[42.60,19.94]};
+var country="RS",V0,V;
+var RIV=[
+{w:2.4,p:[[18.90,45.88],[18.98,45.66],[19.10,45.53],[19.37,45.25],[19.85,45.25],[19.98,45.20],[20.27,45.13],[20.35,44.95],[20.45,44.82],[20.93,44.67],[21.38,44.82],[21.65,44.65],[22.15,44.47],[22.55,44.62],[22.67,44.30]]},
+{w:1.6,p:[[19.02,44.87],[19.35,44.95],[19.62,44.97],[19.82,44.85],[20.05,44.72],[20.25,44.68],[20.43,44.82]]},
+{w:1.6,p:[[20.07,46.15],[20.08,45.93],[20.13,45.80],[20.05,45.62],[20.15,45.40],[20.28,45.20]]},
+{w:1.4,p:[[21.37,43.67],[21.40,43.93],[21.30,44.20],[21.15,44.40],[21.05,44.73]]},
+{w:1.2,p:[[21.90,43.32],[21.60,43.55],[21.37,43.67]]},
+{w:1.2,p:[[20.35,43.89],[20.69,43.72],[21.00,43.65],[21.37,43.67]]}
+];
+var CITIES=[["Beograd",20.46,44.82],["Novi Sad",19.84,45.26],["Niš",21.90,43.32],["Kragujevac",20.92,44.01],["Subotica",19.67,46.10],["Kraljevo",20.69,43.72],["Užice",19.85,43.86],["Zrenjanin",20.39,45.38],["Začar",22.28,43.90],["Kruševac",21.33,43.58],["Leskovac",21.95,42.99],["Novi Pazar",20.51,43.14]];
+CITIES[8][0]="Zaječar";
+CITIES.push(["Zagreb",15.98,45.81],["Split",16.44,43.51],["Rijeka",14.44,45.33],["Osijek",18.69,45.55],["Zadar",15.23,44.12],["Dubrovnik",18.09,42.65],["Pula",13.85,44.87],["Šibenik",15.89,43.73],["Karlovac",15.55,45.49],["Podgorica",19.26,42.44],["Nikšić",18.94,42.77],["Bar",19.10,42.09],["Bijelo Polje",19.75,43.04],["Pljevlja",19.36,43.36]);
+RIV.push({w:1.8,p:[[15.70,45.83],[16.00,45.77],[16.37,45.48],[16.90,45.26],[17.50,45.12],[18.00,45.15],[18.50,45.08],[19.02,44.87]]},{w:1.4,p:[[16.35,46.30],[17.00,45.95],[17.70,45.80],[18.45,45.75],[18.99,45.57]]});
+var CB={RS:[18.8,23.0,42.7,46.3],HR:[13.3,19.5,42.3,46.6],ME:[18.3,20.5,41.8,43.6]};
+var CN={RS:"🇷🇸 Srbija",HR:"🇭🇷 Hrvatska",ME:"🇲🇪 Crna Gora"};
+function P(la,lo){return[(lo-13.0)*43.2,(46.8-la)*60]}
+function viewFor(c){var b=CB[c],x0=P(b[3],b[0]),x1=P(b[2],b[1]),bw=x1[0]-x0[0],bh=x1[1]-x0[1],w=Math.max(bw,bh*300/340),h=w*340/300;return{x:x0[0]+bw/2-w/2,y:x0[1]+bh/2-h/2,w:w,h:h}}
+function campsC(){return CAMPS.filter(function(c){return (c.k||"RS")===country})}
+V0=viewFor(country);V=Object.assign({},V0);
+var COAST=[[13.60,45.60],[13.52,45.47],[13.58,45.30],[13.64,45.08],[13.83,44.80],[14.05,44.97],[14.12,45.09],[14.31,45.34],[14.44,45.33],[14.69,45.18],[14.90,44.99],[15.07,44.53],[15.23,44.11],[15.89,43.73],[16.25,43.51],[16.44,43.51],[16.69,43.44],[17.02,43.29],[17.43,43.05],[17.61,42.92],[18.09,42.65],[18.22,42.58],[18.53,42.45],[18.77,42.43],[18.84,42.29],[19.10,42.09],[19.20,41.92]];
+var LAKE=[[19.15,42.15],[19.30,42.05],[19.48,42.15],[19.45,42.30],[19.28,42.35],[19.15,42.28]];
+function pts(a){return a.map(function(q){var z=P(q[1],q[0]);return z[0].toFixed(1)+","+z[1].toFixed(1)}).join(" ")}
+function seaSvg(){var k=V.w/300;return '<polygon points="'+pts(COAST.concat([[19.4,41.6],[12.8,41.6],[12.8,45.6]]))+'" fill="#4a90c2" fill-opacity=".22"/><polyline fill="none" stroke="#4a90c2" stroke-width="'+(1.2*k)+'" points="'+pts(COAST)+'"/><polygon points="'+pts(LAKE)+'" fill="#4a90c2" fill-opacity=".35"/>'}
+function drawCtry(){var e=$("ctry");if(!e)return;e.className="chips"+(["map","list","cal"].indexOf(tab)>-1?"":" hide");e.innerHTML=Object.keys(CN).map(function(k){return '<button class="chip'+(k===country?' on':'')+'" data-ctry="'+k+'">'+CN[k]+'</button>'}).join('')}
+function drawMap(){
+ var k=V.w/300,s='',p;s+=seaSvg();
+ RIV.forEach(function(r){s+='<polyline fill="none" stroke="#4a90c2" stroke-linejoin="round" stroke-width="'+(r.w*k)+'" points="'+r.p.map(function(q){var z=P(q[1],q[0]);return z[0].toFixed(1)+','+z[1].toFixed(1)}).join(' ')+'"/>'});
+ CITIES.forEach(function(c){p=P(c[2],c[1]);s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(2*k)+'" fill="var(--mut)"/><text x="'+(p[0]+3*k)+'" y="'+(p[1]+2.5*k)+'" font-size="'+(7*k)+'" fill="var(--mut)">'+c[0]+'</text>'});
+ campsC().forEach(function(c){p=P(LL[c.id][0],LL[c.id][1]);var r=(c.id===sel?11:8)*k;s+='<g class="pin'+(c.id===sel?' sel':'')+'" data-id="'+c.id+'"><circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'"/><text x="'+p[0]+'" y="'+(p[1]+3.5*k)+'" font-size="'+(10*k)+'" text-anchor="middle" fill="#fff" pointer-events="none">⛺</text></g>'});
+ s+='<text x="'+(V.x+V.w/2)+'" y="'+(V.y+V.h-4*k)+'" font-size="'+(7*k)+'" fill="var(--mut)" text-anchor="middle">Reke i gradovi • demo kampovi</text>';
+ var m=$("map");m.innerHTML=s;m.setAttribute("viewBox",V.x+' '+V.y+' '+V.w+' '+V.h);
+}
+function zoom(f){var cx=V.x+V.w/2,cy=V.y+V.h/2;V.w=Math.min(V0.w,Math.max(V0.w/6,V.w/f));V.h=V.w*340/300;V.x=cx-V.w/2;V.y=cy-V.h/2;if(V.w>=V0.w-0.01){V=Object.assign({},V0)}drawMap()}
+function resetV(){V=Object.assign({},V0);drawMap()}
+function focusCamp(id){var p=P(LL[id][0],LL[id][1]);V.w=V0.w*0.35;V.h=V.w*340/300;V.x=p[0]-V.w/2;V.y=p[1]-V.h/2}
+window.zoom=zoom;window.resetV=resetV;
+function drawMapOld(){
+  var s='<path d="M120 12 L205 22 L215 70 L255 100 L240 150 L262 200 L245 270 L190 315 L130 300 L95 305 L60 260 L65 200 L55 150 L90 100 L110 60 Z" fill="var(--card)" stroke="var(--line)" stroke-width="2"/>';
+  CAMPS.forEach(function(c){
+    s+='<g class="pin'+(c.id===sel?' sel':'')+'" data-id="'+c.id+'"><circle cx="'+c.x+'" cy="'+c.y+'" r="'+(c.id===sel?11:8)+'"/><text x="'+c.x+'" y="'+(c.y+4)+'" font-size="10" text-anchor="middle" fill="#fff" pointer-events="none">⛺</text></g>';
+  });
+  s+='<text x="150" y="332" font-size="9" fill="var(--mut)" text-anchor="middle">Šematska mapa • demo podaci</text>';
+  $("map").innerHTML=s;
+}
+function card(c,full){
+  var pr=member?'<span class="disc">−'+c.d+'%</span> <b>'+price(c)+' €</b> <s class="mut">'+c.p+' €</s>':'<b>'+c.p+' €</b><span class="mut"> /noć</span> <span class="lock">🔒 −'+c.d+'% za članove</span>';
+  return '<div class="row"><b>'+c.n+'</b><span class="mut">'+c.r+'</span></div><div class="mut">'+c.a.join(' • ')+'</div><div class="row" style="margin-top:8px"><div>'+pr+'</div></div><a class="gnav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination='+LL[c.id][0]+','+LL[c.id][1]+'">📍 Navigiraj</a>'+(full?'<button class="btn" onclick="go(\'club\')">'+(member?'Prikaži člansku karticu':'Postani član za popust')+'</button>':'');
+}
+function drawSel(){var c=CAMPS.filter(function(x){return x.id===sel})[0];$("sel").innerHTML=card(c,true)}
+function drawList(){
+  var tags=["Sve","šuma","planina","jezero","more"];
+  $("chips").innerHTML=tags.map(function(t){return '<button class="chip'+(t===filter?' on':'')+'" data-f="'+t+'">'+t+'</button>'}).join('');
+  $("list").innerHTML=campsC().filter(function(c){return filter==="Sve"||c.t===filter}).map(function(c){return '<div class="card" data-id="'+c.id+'">'+card(c,false)+'</div>'}).join('');
+}
+function drawClub(){
+  var h='';
+  if(member){
+    h+='<div class="mc"><div style="opacity:.8;font-size:13px">NOMAD SR ČLAN</div><div style="font-size:22px;font-weight:700;margin:10px 0">'+(user?esc(user.ime+" "+user.prezime):"Aktivna članska karta")+'</div><div style="background:#fff;border-radius:12px;padding:10px;width:max-content;margin:12px auto" id="qr"></div><div style="font-family:monospace;letter-spacing:2px;text-align:center">'+memberId()+'</div><div style="opacity:.85;margin-top:10px;font-size:14px">Pokažite karticu na recepciji kampa za popust.</div></div>';
+    h+='<button class="btn alt" id="leave">Vrati na Free plan</button>';
+  }else{
+    h+='<div class="card plan cur"><div class="row"><b>Free</b><b>0 €</b></div><ul><li>Mapa svih kampova</li><li>Pregled cena i sadržaja</li></ul><span class="badge">Vaš plan</span></div>';
+    h+='<div class="card plan"><div class="row"><b>Klub član</b><b>demo</b></div><ul><li>Sve iz Free plana</li><li>Popusti 10–25% u kampovima</li><li>Digitalna članska kartica</li></ul><div style="margin-top:10px"><b>Registracija</b></div><input class="inp" id="f-ime" placeholder="Ime" autocomplete="given-name" value="'+esc(user?user.ime:"")+'"><input class="inp" id="f-prezime" placeholder="Prezime" autocomplete="family-name" value="'+esc(user?user.prezime:"")+'"><input class="inp" id="f-email" type="email" inputmode="email" placeholder="Mejl" autocomplete="email" value="'+esc(user?user.email:"")+'"><input class="inp" id="f-tel" type="tel" inputmode="tel" placeholder="Telefon (npr. +381 64 123 4567)" autocomplete="tel" value="'+esc(user?user.tel:"")+'"><div class="err" id="err"></div><button class="btn" id="join">Registruj se i postani član</button></div>';
+  }
+  h+='<p class="mut">Prototip: plaćanje je simulirano, a uneti podaci se čuvaju samo na ovom uređaju.</p>';
+  $("t-club").innerHTML=h;if(member)drawQR();
+}
+function render(){
+  $("badge").textContent=member?"Klub član":"Free";$("badge").className="badge"+(member?" on":"");
+  drawMap();drawSel();drawList();drawClub();
+  ["map","list","club","chat","cal"].forEach(function(t){$("t-"+t).className=t===tab?"":"hide"});
+  $("chat-gate").className=member?"hide":"card";$("chat-box").className=member?"":"hide";if(member&&tab==="chat")initChat();drawChat();drawCal();drawForm();drawCtry();
+  document.querySelectorAll("nav button").forEach(function(b){b.className=b.dataset.t===tab?"on":""});
+}
+function go(t){tab=t;render();window.scrollTo(0,0)}
+window.go=go;
+document.addEventListener("click",function(e){
+  var t=e.target.closest("[data-t],[data-id],[data-f],#join,#leave,#send,[data-ctry],#e-save,[data-newev],[data-del],[data-cm],[data-day],[data-rs]");if(!t||e.target.closest("a.gnav"))return;
+  if(t.dataset.ctry){country=t.dataset.ctry;sel=campsC()[0].id;V0=viewFor(country);V=Object.assign({},V0);fitFlag=true;calSel=null;filter="Sve";evOpen=false;return render()}
+  if(t.id==="e-save")return saveEv();
+  if(t.dataset.newev){evOpen=t.dataset.newev==="1";return drawForm()}
+  if(t.dataset.del){var did=t.dataset.del;if(evDb&&did.charAt(0)!=="l"){evDb.collection("events").doc(did).delete().catch(function(){})}else{userEv=userEv.filter(function(x){return String(x.id)!==did});try{localStorage.setItem("kk_myev",JSON.stringify(userEv))}catch(e){}drawCal()}return}
+  if(t.dataset.cm){var nm=calM+(+t.dataset.cm),ny=calY;if(nm<0){nm=11;ny--}if(nm>11){nm=0;ny++}calM=nm;calY=ny;calSel=null;return drawCal()}
+  if(t.dataset.day){calSel=calSel===t.dataset.day?null:t.dataset.day;return drawCal()}
+  if(t.dataset.rs){var rid=t.dataset.rs,rk=rsvp.indexOf(rid);if(rk>-1)rsvp.splice(rk,1);else rsvp.push(rid);try{localStorage.setItem("kk_rsvp",JSON.stringify(rsvp))}catch(e){}return drawCal()}
+  if(t.dataset.t)return go(t.dataset.t);
+  if(t.id==="send")return sendMsg();
+  if(t.id==="join"){return register()}
+  if(t.id==="leave"){member=false;save();return render()}
+  if(t.dataset.f){filter=t.dataset.f;return render()}
+  if(t.dataset.id){sel=+t.dataset.id;if(t.closest("#list")){focusCamp(sel);go("map")}else render()}
+});
+var LM=null,LMK={},fitFlag=true,fcId=0;
+function focusCamp(id){fcId=id}
+function zoom(){}function resetV(){fitFlag=true;drawMap()}
+function drawMap(){
+ if(typeof L==="undefined"){var e=$("lmap");if(e)e.innerHTML='<div class="card mut">Mapa zahteva internet.</div>';return}
+ if(!LM){
+  LM=L.map("lmap");
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap"}).addTo(LM);
+  LM.setView([44.2,20.5],7);
+ }
+ Object.keys(LMK).forEach(function(k){LM.removeLayer(LMK[k])});LMK={};
+ campsC().forEach(function(c){
+  var on=c.id===sel,z=on?36:30;
+  var ic=L.divIcon({className:"",html:'<div style="width:'+z+'px;height:'+z+'px;border-radius:50%;background:'+(on?"#e08a1e":"#2f6b3a")+';border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 1px 4px rgba(0,0,0,.4)">\u26fa</div>',iconSize:[z,z],iconAnchor:[z/2,z/2]});
+  var m=L.marker(LL[c.id],{icon:ic}).addTo(LM);
+  m.on("click",function(){sel=c.id;drawSel();drawMap()});
+  LMK[c.id]=m;
+ });
+ setTimeout(function(){
+  if(tab!=="map"||!LM)return;
+  LM.invalidateSize();
+  if(fcId){LM.setView(LL[fcId],11);fcId=0;fitFlag=false}
+  else if(fitFlag){var b=CB[country];LM.fitBounds([[b[2],b[0]],[b[3],b[1]]]);fitFlag=false}
+ },60);
+}
+render();
+</script>
+</body>
+</html>
